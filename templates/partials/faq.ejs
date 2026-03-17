@@ -1,0 +1,9 @@
+<section>
+  <h2 class="section-title">FAQ</h2>
+  <% faqItems.forEach(function(item) { %>
+    <article class="faq-item card">
+      <h3><%= item.question %></h3>
+      <p><%= item.answer %></p>
+    </article>
+  <% }) %>
+</section>

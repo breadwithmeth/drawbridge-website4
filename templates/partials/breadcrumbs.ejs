@@ -1,0 +1,9 @@
+<nav class="breadcrumbs" aria-label="breadcrumb">
+  <ol>
+    <% breadcrumbs.forEach(function(item) { %>
+      <li>
+        <a href="<%= item.url %>"><%= item.name %></a>
+      </li>
+    <% }) %>
+  </ol>
+</nav>

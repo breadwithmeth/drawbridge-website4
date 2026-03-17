@@ -1,0 +1,16 @@
+{
+  "name": "drawbridge-seo-ssr",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SEO-first SSR website for IT services in Kazakhstan",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node app.js"
+  },
+  "dependencies": {
+    "compression": "^1.8.0",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2"
+  }
+}
