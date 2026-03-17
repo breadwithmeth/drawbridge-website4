@@ -1,8 +1,13 @@
 // ===== PROJECT COST CALCULATOR =====
 const calculator = {
+    PRICE_REDUCTION_FACTOR: 3,
     basePrice: 0,
     additionalPrice: 0,
+    complexityPrice: 0,
+    supportPrice: 0,
+    urgencyFee: 0,
     urgencyMultiplier: 1,
+    total: 0,
     
     init() {
         const form = document.getElementById('projectCalculator');
@@ -28,6 +33,21 @@ const calculator = {
         // Features checkboxes
         const featureInputs = document.querySelectorAll('input[name="features"]');
         featureInputs.forEach(input => {
+            input.addEventListener('change', () => this.updateCalculation());
+        });
+
+        const complexityInputs = document.querySelectorAll('input[name="complexity"]');
+        complexityInputs.forEach(input => {
+            input.addEventListener('change', () => this.updateCalculation());
+        });
+
+        const designQaInputs = document.querySelectorAll('input[name="designQa"]');
+        designQaInputs.forEach(input => {
+            input.addEventListener('change', () => this.updateCalculation());
+        });
+
+        const supportInputs = document.querySelectorAll('input[name="support"]');
+        supportInputs.forEach(input => {
             input.addEventListener('change', () => this.updateCalculation());
         });
         
@@ -57,7 +77,7 @@ const calculator = {
         // Update range background
         const range = document.getElementById('timelineRange');
         if (range) {
-            const percentage = ((months - 1) / 11) * 100;
+            const percentage = ((months - 2) / 10) * 100;
             range.style.background = `linear-gradient(to right, var(--te-orange) 0%, var(--te-orange) ${percentage}%, var(--primary-color-77) ${percentage}%, var(--primary-color-77) 100%)`;
         }
     },
@@ -67,37 +87,54 @@ const calculator = {
         const words = ['месяц', 'месяца', 'месяцев'];
         return words[(num % 100 > 4 && num % 100 < 20) ? 2 : cases[Math.min(num % 10, 5)]];
     },
+
+    parseScaledPrice(value) {
+        const rawPrice = parseInt(value || '0', 10);
+        return Math.round(rawPrice / this.PRICE_REDUCTION_FACTOR);
+    },
     
     updateCalculation() {
-        // Get base price from selected project type
         const selectedType = document.querySelector('input[name="projectType"]:checked');
-        this.basePrice = selectedType ? parseInt(selectedType.dataset.price) : 0;
-        
-        // Calculate additional price from platforms and features
-        this.additionalPrice = 0;
-        
-        const selectedPlatforms = document.querySelectorAll('input[name="platform"]:checked');
-        selectedPlatforms.forEach(input => {
-            this.additionalPrice += parseInt(input.dataset.price);
-        });
-        
-        const selectedFeatures = document.querySelectorAll('input[name="features"]:checked');
-        selectedFeatures.forEach(input => {
-            this.additionalPrice += parseInt(input.dataset.price);
-        });
-        
-        // Calculate urgency multiplier
+        const selectedComplexity = document.querySelector('input[name="complexity"]:checked');
+        const selectedDesignQa = document.querySelector('input[name="designQa"]:checked');
+        const selectedSupport = document.querySelector('input[name="support"]:checked');
         const timeline = document.getElementById('timelineRange');
-        const months = timeline ? parseInt(timeline.value) : 6;
-        
+
+        this.basePrice = selectedType ? this.parseScaledPrice(selectedType.dataset.price) : 0;
+
+        const platformPrice = Array.from(document.querySelectorAll('input[name="platform"]:checked'))
+            .reduce((sum, input) => sum + this.parseScaledPrice(input.dataset.price), 0);
+
+        const featurePrice = Array.from(document.querySelectorAll('input[name="features"]:checked'))
+            .reduce((sum, input) => sum + this.parseScaledPrice(input.dataset.price), 0);
+
+        const designQaPrice = selectedDesignQa ? this.parseScaledPrice(selectedDesignQa.dataset.price) : 0;
+        this.supportPrice = selectedSupport ? this.parseScaledPrice(selectedSupport.dataset.price) : 0;
+
+        this.additionalPrice = platformPrice + featurePrice + designQaPrice;
+
+        const complexityMultiplier = selectedComplexity
+            ? parseFloat(selectedComplexity.dataset.multiplier || '1')
+            : 1;
+
+        const subtotal = this.basePrice + this.additionalPrice;
+        const withComplexity = subtotal * complexityMultiplier;
+        this.complexityPrice = withComplexity - subtotal;
+
+        const months = timeline ? parseInt(timeline.value, 10) : 6;
         if (months <= 3) {
-            this.urgencyMultiplier = 1.3; // +30% для срочных проектов
+            this.urgencyMultiplier = 1.3;
         } else if (months <= 4) {
-            this.urgencyMultiplier = 1.2; // +20% для ускоренных
+            this.urgencyMultiplier = 1.18;
+        } else if (months <= 5) {
+            this.urgencyMultiplier = 1.1;
         } else {
-            this.urgencyMultiplier = 1.0; // Нормальная стоимость
+            this.urgencyMultiplier = 1;
         }
-        
+
+        this.urgencyFee = withComplexity * (this.urgencyMultiplier - 1);
+        this.total = withComplexity * this.urgencyMultiplier + this.supportPrice;
+
         this.displayResults();
         this.trackCalculatorEvent();
     },
@@ -117,25 +154,41 @@ const calculator = {
             additionalPriceEl.textContent = this.formatPrice(this.additionalPrice);
         }
         
-        const subtotal = this.basePrice + this.additionalPrice;
-        const urgencyFee = subtotal * (this.urgencyMultiplier - 1);
-        const total = subtotal * this.urgencyMultiplier;
+        const complexityPriceEl = document.getElementById('complexityPrice');
+        const supportPriceEl = document.getElementById('supportPrice');
+        const summaryEl = document.getElementById('calcSummary');
         
+        if (complexityPriceEl) {
+            complexityPriceEl.textContent = '+' + this.formatPrice(this.complexityPrice);
+        }
+
+        if (supportPriceEl) {
+            supportPriceEl.textContent = this.supportPrice > 0
+                ? '+' + this.formatPrice(this.supportPrice)
+                : this.formatPrice(0);
+        }
+
         if (this.urgencyMultiplier > 1) {
             if (urgencyModifier) urgencyModifier.style.display = 'flex';
-            if (urgencyPriceEl) urgencyPriceEl.textContent = '+' + this.formatPrice(urgencyFee);
+            if (urgencyPriceEl) urgencyPriceEl.textContent = '+' + this.formatPrice(this.urgencyFee);
         } else {
             if (urgencyModifier) urgencyModifier.style.display = 'none';
         }
         
         if (totalPriceEl) {
-            totalPriceEl.textContent = this.formatPrice(total);
+            totalPriceEl.textContent = this.formatPrice(this.total);
             
             // Add animation
             totalPriceEl.style.transform = 'scale(1.1)';
             setTimeout(() => {
                 totalPriceEl.style.transform = 'scale(1)';
             }, 200);
+        }
+
+        if (summaryEl) {
+            const timeline = document.getElementById('timelineRange');
+            const months = timeline ? parseInt(timeline.value, 10) : 6;
+            summaryEl.textContent = `Оценка: ${this.formatPrice(this.total)}. Рекомендуемый срок запуска: ${months} ${this.getMonthWord(months)}.`;
         }
     },
     
@@ -165,17 +218,20 @@ const calculator = {
         
         const features = Array.from(document.querySelectorAll('input[name="features"]:checked'))
             .map(input => input.value);
-        
+        const complexity = document.querySelector('input[name="complexity"]:checked')?.value || 'low';
+        const designQa = document.querySelector('input[name="designQa"]:checked')?.value || 'template';
+        const support = document.querySelector('input[name="support"]:checked')?.value || 'none';
         const timeline = document.getElementById('timelineRange').value;
-        const total = (this.basePrice + this.additionalPrice) * this.urgencyMultiplier;
         
-        // Собираем данные для отправки
         const quoteData = {
             projectType: selectedType.value,
             platforms: platforms,
             features: features,
+            complexity,
+            designQa,
+            support,
             timeline: timeline,
-            estimatedCost: total
+            estimatedCost: this.total
         };
         
         // Track event in Analytics
@@ -183,19 +239,21 @@ const calculator = {
             gtag('event', 'request_quote', {
                 'event_category': 'Calculator',
                 'event_label': selectedType.value,
-                'value': total
+                'value': this.total
             });
         }
-        
-        // Здесь можно добавить отправку на сервер или открытие модального окна
+
         console.log('Quote Request:', quoteData);
-        
-        // Для демонстрации - переход к контактам с предзаполненными данными
+
         const message = `Здравствуйте! Я рассчитал стоимость проекта через калькулятор:%0A%0A` +
             `Тип: ${this.getProjectTypeName(selectedType.value)}%0A` +
-            `Платформы: ${platforms.join(', ')}%0A` +
+            `Платформы: ${platforms.join(', ') || 'не выбраны'}%0A` +
+            `Модули: ${features.join(', ') || 'базовый набор'}%0A` +
+            `Сложность: ${complexity}%0A` +
+            `Дизайн/QA: ${designQa}%0A` +
+            `Поддержка: ${support}%0A` +
             `Срок: ${timeline} месяцев%0A` +
-            `Примерная стоимость: ${this.formatPrice(total)}%0A%0A` +
+            `Примерная стоимость: ${this.formatPrice(this.total)}%0A%0A` +
             `Хотел бы обсудить детали проекта.`;
         
         window.open(`https://api.whatsapp.com/send/?phone=77054810862&text=${message}`, '_blank');
@@ -203,9 +261,9 @@ const calculator = {
     
     getProjectTypeName(value) {
         const names = {
-            'mvp': 'MVP',
-            'standard': 'Стандартный',
-            'enterprise': 'Enterprise'
+            landing: 'Landing / Корпоративный сайт',
+            crm: 'CRM / Внутренняя система',
+            marketplace: 'Платформа / Marketplace'
         };
         return names[value] || value;
     },
@@ -215,11 +273,10 @@ const calculator = {
         clearTimeout(this.trackTimeout);
         this.trackTimeout = setTimeout(() => {
             if (typeof gtag !== 'undefined') {
-                const total = (this.basePrice + this.additionalPrice) * this.urgencyMultiplier;
                 gtag('event', 'calculator_calculation', {
                     'event_category': 'Calculator',
                     'event_label': 'Price Updated',
-                    'value': total
+                    'value': this.total
                 });
             }
         }, 1000);
